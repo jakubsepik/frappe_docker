@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="sk">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Rastovy strom - Editor & Graf</title>
+    <style>
+        :root {
+            --border-color: #d1d8dd;
+            --fg-color: #ffffff;
+            --card-bg: #ffffff;
+            --bg-color: #f4f5f6;
+            --text-color: #1f272e;
+            --text-muted: #6c7680;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --border-color: #3a3f45;
+                --fg-color: #1c2024;
+                --card-bg: #1c2024;
+                --bg-color: #111315;
+                --text-color: #e6e8ea;
+                --text-muted: #9aa1a8;
+            }
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 12px;
+            background: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 13px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #demo-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 6px 12px;
+            border: 1px dashed var(--border-color);
+            border-radius: 6px;
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+
+        #demo-status.error {
+            color: #e24c4c;
+        }
+
+        /* Hlavné split-screen rozloženie */
+        #app-layout {
+            display: flex;
+            gap: 12px;
+            flex: 1;
+            min-height: 0;
+        }
+
+        #editor-wrapper {
+            width: 45%;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        #page-wrapper {
+            width: 55%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .demo-btn {
+            padding: 4px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: var(--fg-color);
+            color: var(--text-color);
+            cursor: pointer;
+            font: inherit;
+        }
+
+        .demo-btn:hover {
+            opacity: 0.8;
+        }
+
+        .demo-page-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .demo-title {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="demo-bar">
+        <span id="demo-status">Nacitavam data...</span>
+        <button class="demo-btn" id="demo-reload" type="button">Nacitat CSV znova</button>
+        <input type="file" id="demo-files" multiple accept=".csv" hidden>
+    </div>
+
+    <div id="app-layout">
+        <!-- Ľavá polovica: Editor -->
+        <div id="editor-wrapper"></div>
+
+        <!-- Pravá polovica: Graf -->
+        <div id="page-wrapper"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+
+    <script src="data_loader.js"></script>
+    <script src="data_engine.js"></script>
+    <script src="revenue_graph.js"></script>
+    <script src="data_editor.js"></script>
+
+    <script>
+        $(document).ready(function () {
+            init_revenue_graph(document.getElementById('page-wrapper'));
+            init_revenue_data_editor(document.getElementById('editor-wrapper'));
+        });
+    </script>
+</body>
+
+</html>

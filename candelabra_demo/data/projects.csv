@@ -1,0 +1,8 @@
+name,project_name,customer,finder,coordinator,advisor
+PRJ-001,Web e-shop,Alfa s.r.o.,USER-001,USER-002,
+PRJ-002,Mobilna aplikacia,Beta a.s.,USER-003,USER-004,USER-002
+PRJ-003,Redesign loga,Gama s.r.o.,USER-002,USER-006,
+PRJ-004,Internet banking,Delta Banka,USER-004,USER-001,USER-002
+PRJ-005,Marketingova kampan,Epsilon s.r.o.,USER-005,USER-003,USER-001
+PRJ-006,Datovy sklad,Zeta a.s.,USER-007,USER-009,
+PRJ-111,TEST PROJEKT,TEST FIRMA,USER-111,USER-111,USER-111
