@@ -69,13 +69,13 @@
         }
 
         #editor-wrapper {
-            width: 45%;
+            width: 30%;
             height: 100%;
             overflow-y: auto;
         }
 
         #page-wrapper {
-            width: 55%;
+            width: 70%;
             height: 100%;
             display: flex;
             flex-direction: column;
@@ -102,6 +102,20 @@
             margin-bottom: 8px;
         }
 
+        #app-layout.left-collapsed #editor-wrapper {
+            display: none;
+        }
+
+        #app-layout.left-collapsed #page-wrapper {
+            width: 100%;
+        }
+
+        #toggle-left-panel {
+            min-width: 32px;
+            font-size: 14px;
+            line-height: 1;
+        }
+
         .demo-title {
             margin: 0;
             font-size: 16px;
@@ -113,6 +127,7 @@
 <body>
 
     <div id="demo-bar">
+        <button class="demo-btn" id="toggle-left-panel" type="button" title="Zbalit / rozbalit ľavý panel">◀</button>
         <span id="demo-status">Nacitavam data...</span>
         <button class="demo-btn" id="demo-reload" type="button">Nacitat CSV znova</button>
         <input type="file" id="demo-files" multiple accept=".csv" hidden>
@@ -138,6 +153,12 @@
         $(document).ready(function () {
             init_revenue_graph(document.getElementById('page-wrapper'));
             init_revenue_data_editor(document.getElementById('editor-wrapper'));
+
+            $('#toggle-left-panel').on('click', function () {
+                const collapsed = $('#app-layout').toggleClass('left-collapsed').hasClass('left-collapsed');
+                $(this).text(collapsed ? '▶' : '◀').attr('title', collapsed ? 'Rozbaliť ľavý panel' : 'Zbaliť ľavý panel');
+                window.dispatchEvent(new Event('resize'));
+            });
         });
     </script>
 </body>

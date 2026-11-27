@@ -439,8 +439,8 @@ class RevenueDataEditor {
                         </select>
                     </td>
                     <td>
-                        <button class="btn-duplicate">Duplikovať</button>
-                        <button class="btn-delete">Zmazať</button>
+                        <button class="btn-duplicate" title="Duplikovať">⧉</button>
+                        <button class="btn-delete" title="Zmazať">🗑</button>
                     </td>
                 </tr>
             `).appendTo($tbody);
@@ -536,8 +536,8 @@ class RevenueDataEditor {
                         </select>
                     </td>
                     <td>
-                        <button class="btn-duplicate">Duplikovať</button>
-                        <button class="btn-delete">Zmazať</button>
+                        <button class="btn-duplicate" title="Duplikovať">⧉</button>
+                        <button class="btn-delete" title="Zmazať">🗑</button>
                     </td>
                 </tr>
             `).appendTo($tbody);
@@ -634,8 +634,8 @@ class RevenueDataEditor {
                         <input type="number" step="0.5" min="0" class="revenue-inline-input edit-thours" value="${t.hours || '0'}" style="width: 60px;"> h
                     </td>
                     <td>
-                        <button class="btn-duplicate">Duplikovať</button>
-                        <button class="btn-delete">Zmazať</button>
+                        <button class="btn-duplicate" title="Duplikovať">⧉</button>
+                        <button class="btn-delete" title="Zmazať">🗑</button>
                     </td>
                 </tr>
             `).appendTo($tbody);

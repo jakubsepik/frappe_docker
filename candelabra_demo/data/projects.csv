@@ -1,8 +1,7 @@
-name,project_name,customer,finder,coordinator,advisor
-PRJ-001,Web e-shop,Alfa s.r.o.,USER-001,USER-002,
-PRJ-002,Mobilna aplikacia,Beta a.s.,USER-003,USER-004,USER-002
-PRJ-003,Redesign loga,Gama s.r.o.,USER-002,USER-006,
-PRJ-004,Internet banking,Delta Banka,USER-004,USER-001,USER-002
-PRJ-005,Marketingova kampan,Epsilon s.r.o.,USER-005,USER-003,USER-001
-PRJ-006,Datovy sklad,Zeta a.s.,USER-007,USER-009,
-PRJ-111,TEST PROJEKT,TEST FIRMA,USER-111,USER-111,USER-111
+name,project_name,customer,finder,coordinator,advisor,date
+PRJ-001,Zákazka 1,Zákazník Alfa,USER-001,USER-002,,2026-01-15
+PRJ-002,Zákazka 2,Zákazník Beta,USER-003,USER-004,USER-002,2026-02-10
+PRJ-003,Zákazka 3,Zákazník Gama,USER-002,USER-006,,2026-03-05
+PRJ-004,Zákazka 4,Zákazník Delta,USER-004,USER-001,USER-002,2026-04-20
+PRJ-005,Zákazka 5,Zákazník Epsilon,USER-005,USER-003,USER-001,2026-05-12
+PRJ-006,Zákazka 6,Zákazník Zeta,USER-007,USER-009,,2026-06-18

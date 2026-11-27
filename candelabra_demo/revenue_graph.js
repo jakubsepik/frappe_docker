@@ -334,10 +334,18 @@ class RastovyStrom {
         this.trunk_pos = null;
         this.render_skeleton();
 
-        window.addEventListener('revenue-data-changed', () => this.load_and_draw());
+        window.addEventListener('revenue-data-changed', () => {
+            this.render_period_bar();
+            this.load_and_draw();
+        });
     }
 
     render_skeleton() {
+        this.$period = $('<div class="strom-period"></div>')
+            .css({ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '8px', fontSize: '12px' })
+            .appendTo(this.page.main);
+        this.render_period_bar();
+
         this.$select = $('<div class="strom-select"></div>').appendTo(this.page.main);
         this.$body = $(`
             <div class="rastovy-strom-wrapper">
@@ -353,6 +361,36 @@ class RastovyStrom {
         }
 
         this.load_and_draw();
+    }
+
+    render_period_bar() {
+        const current = RevenueData.get_period();
+        const years = RevenueData.get_period_years();
+        const months = ['január', 'február', 'marec', 'apríl', 'máj', 'jún', 'júl', 'august', 'september', 'október', 'november', 'december'];
+
+        const $year = $('<select class="revenue-select"></select>')
+            .css({ width: 'auto' })
+            .append('<option value="">Všetky roky</option>');
+        years.forEach((y) => $year.append($('<option></option>').val(y).text(y)));
+        $year.val(current.year || '');
+
+        const $month = $('<select class="revenue-select"></select>')
+            .css({ width: 'auto' })
+            .append('<option value="">Všetky mesiace</option>');
+        months.forEach((m, i) => $month.append($('<option></option>').val(i + 1).text(m)));
+        $month.val(current.month || '');
+
+        const apply = () => {
+            RevenueData.set_period($year.val(), $month.val());
+            this.load_and_draw();
+        };
+        $year.on('change', apply);
+        $month.on('change', apply);
+
+        this.$period.empty()
+            .append($('<span></span>').css({ color: 'var(--text-muted)', fontWeight: 600 }).text('Obdobie:'))
+            .append($year)
+            .append($month);
     }
 
     render_legend(visible_nodes) {
@@ -416,6 +454,7 @@ class RastovyStrom {
     load_and_draw() {
         RevenueData.ensure_data()
             .then(() => {
+                this.render_period_bar();
                 const users = RevenueData.get_users();
                 const is_company = this.selected === RASTOVY_COMPANY_KEY;
                 if (this.selected && !is_company && !users.some((u) => u.name === this.selected)) {

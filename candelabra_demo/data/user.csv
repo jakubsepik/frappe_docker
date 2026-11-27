@@ -9,6 +9,5 @@ name;user_name;referral;k_level;leader
 "USER-008";"Zuzana";"USER-004";"0";"USER-002"
 "USER-009";"Andrej";"USER-005";"2";"USER-005"
 "USER-010";"Katarina";"USER-006";"0";"USER-009"
-"USER-011";"Dusan";"USER-111";"1";"USER-111"
-"USER-012";"Simona";"USER-111";"0";"USER-005"
-"USER-111";"TEST";"";"0";""
+"USER-011";"Dusan";"USER-001";"1";"USER-001"
+"USER-012";"Simona";"USER-001";"0";"USER-005"

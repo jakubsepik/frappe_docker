@@ -54,6 +54,40 @@
     const geo = (total, level) => total / Math.pow(2, level + 1);
     const sum = (arr, from, to) => arr.slice(from, to).reduce((s, x) => s + x, 0);
 
+    // Obdobie (rok / mesiac) podla stlpca date projektu. Bez vyberu = vsetko.
+    let period = { year: null, month: null };
+
+    const project_date = (project) => {
+        const m = /^(\d{4})-(\d{2})/.exec(project.date || '');
+        return m ? { year: Number(m[1]), month: Number(m[2]) } : null;
+    };
+
+    const in_period = (project) => {
+        if (!period.year && !period.month) return true;
+        const d = project_date(project);
+        if (!d) return false;
+        if (period.year && d.year !== period.year) return false;
+        if (period.month && d.month !== period.month) return false;
+        return true;
+    };
+
+    function get_period_years() {
+        const years = new Set();
+        (DB.projects || []).forEach((p) => {
+            const d = project_date(p);
+            if (d) years.add(d.year);
+        });
+        return [...years].sort((a, b) => b - a);
+    }
+
+    function set_period(year, month) {
+        period = { year: Number(year) || null, month: Number(month) || null };
+    }
+
+    function get_period() {
+        return { ...period };
+    }
+
     function get_users() {
         return (DB.user || []).map((user) =>
             make_node('user', user.user_name || user.name, 0, user.name, { doctype: 'User', name: user.name })
@@ -62,7 +96,7 @@
 
     function build_redistribution() {
         const data = [];
-        DB.projects.forEach((project) => {
+        DB.projects.filter(in_period).forEach((project) => {
             DB.timesheets.filter((row) => row.project === project.name).forEach((row) => {
                 const F = row.hours * CONFIG.f_hourly_rate;
 
@@ -232,14 +266,14 @@
 
         // --- Vetva 1: Osobný poradca (OP) – všetci zákazníci, kde bol poradcom ---
         {
-            const projects = DB.projects.filter((p) => p.advisor === user.name);
+            const projects = DB.projects.filter((p) => in_period(p) && p.advisor === user.name);
             const customers = buildCustomerNodes(projects, ['OP']);
             crown.push(make_node('firm', 'Osobný poradca', sumOf(customers), 'advisor', null, customers));
         }
 
         // --- Vetva 2: Predajca (N) – všetci zákazníci, kde bol nálezcom ---
         {
-            const projects = DB.projects.filter((p) => p.finder === user.name);
+            const projects = DB.projects.filter((p) => in_period(p) && p.finder === user.name);
             const customers = buildCustomerNodes(projects, ['N']);
             crown.push(make_node('firm', 'Predajca', sumOf(customers), 'seller', null, customers));
         }
@@ -319,7 +353,7 @@
             const projNodes = [];
 
             DB.projects
-                .filter((p) => userProjectsWithHours.has(p.name))
+                .filter((p) => in_period(p) && userProjectsWithHours.has(p.name))
                 .forEach((p) => {
                     const recs = mine.filter((r) => r.project === p.name && workTypes.includes(r.type));
                     if (!recs.length) return;
@@ -490,6 +524,9 @@
         get_user_tree,
         get_company_tree,
         build_redistribution,
+        set_period,
+        get_period,
+        get_period_years,
         set_status: RevenueLoader.set_status,
     };
 })();
