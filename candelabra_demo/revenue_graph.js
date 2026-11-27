@@ -88,7 +88,7 @@ const REVENUE_GRAPH_UI = {
             font-family: inherit;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
             transition: box-shadow 0.15s ease, border-color 0.15s ease;
-            pointer-events: auto; 
+            pointer-events: auto;
         }
 
         .strom-node-body {
@@ -495,15 +495,9 @@ class RastovyStrom {
         return parent ? `${parent.key}>${part}` : `${side}>${part}`;
     }
 
+    // Rozbalena skupina: vsetky deti jedneho uzla su v jednom riadku (level = riadok)
     build_group(item, side, index, L) {
-        const MAX_PER_ROW = 4;
         const rows = [];
-
-        const chunk = (arr, n) => {
-            const out = [];
-            for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
-            return out;
-        };
 
         const walk = (node, parent, depth, sibling_index) => {
             const wrapped = {
@@ -532,56 +526,37 @@ class RastovyStrom {
 
         const head = walk(item, null, 0, index);
 
+        // Sirka a vyska podstromu
         const measure = (node) => {
             if (!node.kids.length) {
-                node.kid_row_infos = [];
                 node.subtree_w = L.node_w;
                 node.subtree_h = L.row_h;
                 return;
             }
-            node.kid_rows = chunk(node.kids, MAX_PER_ROW);
-            node.kid_row_infos = node.kid_rows.map((chunked) => {
-                chunked.forEach(measure);
-                const row_w = chunked.reduce((s, k) => s + k.subtree_w, 0) + L.sibling_gap * Math.max(0, chunked.length - 1);
-                const row_h = Math.max(...chunked.map((k) => k.subtree_h));
-                return { chunk: chunked, row_w, row_h };
-            });
-            const children_w = Math.max(...node.kid_row_infos.map((r) => r.row_w));
-            const children_h = node.kid_row_infos.reduce((s, r) => s + r.row_h, 0) + L.child_row_gap * Math.max(0, node.kid_row_infos.length - 1);
-            node.subtree_w = Math.max(L.node_w, children_w);
-            node.subtree_h = L.row_h + L.level_gap + children_h;
+            node.kids.forEach(measure);
+            const kids_w = node.kids.reduce((s, k) => s + k.subtree_w, 0) + L.sibling_gap * (node.kids.length - 1);
+            const kids_h = Math.max(...node.kids.map((k) => k.subtree_h));
+            node.subtree_w = Math.max(L.node_w, kids_w);
+            node.subtree_h = L.row_h + L.level_gap + kids_h;
         };
 
         measure(head);
 
+        // Relativna pozicia uzla; crown rastie nahor (deti su nad rodicom), root nadol
         const assign = (node, cx, subtree_top) => {
             node.rel_cx = cx;
             node.rel_x = cx - L.node_w / 2;
-            if (node.side === 'crown') {
-                node.rel_y = subtree_top + node.subtree_h - L.row_h;
-            } else {
-                node.rel_y = subtree_top;
-            }
-            if (!node.kid_row_infos || !node.kid_row_infos.length) return;
+            node.rel_y = node.side === 'crown' ? subtree_top + node.subtree_h - L.row_h : subtree_top;
+            if (!node.kids.length) return;
 
-            let row_top = node.side === 'crown'
-                ? subtree_top
-                : subtree_top + L.row_h + L.level_gap;
+            const kids_h = Math.max(...node.kids.map((k) => k.subtree_h));
+            const kids_top = node.side === 'crown' ? subtree_top : subtree_top + L.row_h + L.level_gap;
+            let x = cx - (node.kids.reduce((s, k) => s + k.subtree_w, 0) + L.sibling_gap * (node.kids.length - 1)) / 2;
 
-            node.kid_row_infos.forEach((row_info) => {
-                const row_left = cx - row_info.row_w / 2;
-                let x = row_left;
-                row_info.chunk.forEach((kid) => {
-                    let kid_top;
-                    if (node.side === 'crown') {
-                        kid_top = row_top + row_info.row_h - kid.subtree_h;
-                    } else {
-                        kid_top = row_top;
-                    }
-                    assign(kid, x + kid.subtree_w / 2, kid_top);
-                    x += kid.subtree_w + L.sibling_gap;
-                });
-                row_top += row_info.row_h + L.child_row_gap;
+            node.kids.forEach((kid) => {
+                const kid_top = node.side === 'crown' ? kids_top + kids_h - kid.subtree_h : kids_top;
+                assign(kid, x + kid.subtree_w / 2, kid_top);
+                x += kid.subtree_w + L.sibling_gap;
             });
         };
 
@@ -647,14 +622,11 @@ class RastovyStrom {
             row_h: 58,
             level_gap: 28,
             sibling_gap: 14,
-            child_row_gap: 20,
             pad: 14,
             node_w: 260,
         };
 
         const group_gap = 32;
-        const group_row_gap = 64;
-        const max_groups_per_row = 4;
         const section_margin = 60;
         const crown_top_min = 30;
         const trunk_width = 280;
@@ -664,17 +636,10 @@ class RastovyStrom {
         const format_amount = (number) =>
             new Intl.NumberFormat('sk-SK', { maximumFractionDigits: 2 }).format(number || 0);
 
-        const chunk = (arr, n) => {
-            const out = [];
-            for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
-            return out;
-        };
+        const row_width = (groups) =>
+            groups.reduce((s, g) => s + g.w, 0) + group_gap * Math.max(0, groups.length - 1);
 
-        const row_width = (chunkArr) =>
-            chunkArr.reduce((s, g) => s + g.w, 0) + group_gap * Math.max(0, chunkArr.length - 1);
-
-        const row_height = (chunkArr) =>
-            Math.max(0, ...chunkArr.map((g) => g.h));
+        const row_height = (groups) => Math.max(0, ...groups.map((g) => g.h));
 
         const crown_groups = this.crown.map((item, i) => this.build_group(item, 'crown', i, L));
         const root_groups = this.roots.map((item, i) => this.build_group(item, 'root', i, L));
@@ -683,42 +648,25 @@ class RastovyStrom {
         const all_rows = all_groups.flatMap((g) => g.rows);
         this.render_legend(all_rows);
 
-        const crown_chunks = chunk(crown_groups, max_groups_per_row);
-        const root_chunks = chunk(root_groups, max_groups_per_row);
-
-        const crown_chunk_infos = crown_chunks.map((c) => ({ chunk: c, width: row_width(c), height: row_height(c) }));
-        const root_chunk_infos = root_chunks.map((c) => ({ chunk: c, width: row_width(c), height: row_height(c) }));
-
-        const max_row_w = Math.max(0,
-            ...crown_chunk_infos.map((c) => c.width),
-            ...root_chunk_infos.map((c) => c.width));
-        const canvas_width = Math.max(820, max_row_w) + 80;
+        const canvas_width = Math.max(820, row_width(crown_groups), row_width(root_groups)) + 80;
         const canvas_cx = canvas_width / 2;
 
-        const total_crown_h = crown_chunk_infos.reduce((s, c) => s + c.height, 0)
-            + group_row_gap * Math.max(0, crown_chunk_infos.length - 1);
-        const total_root_h = root_chunk_infos.reduce((s, c) => s + c.height, 0)
-            + group_row_gap * Math.max(0, root_chunk_infos.length - 1);
-
         const crown_top = crown_top_min;
-        const crown_bottom = crown_top + total_crown_h;
-        const trunk_y = crown_chunks.length ? crown_bottom + section_margin : crown_top;
+        const crown_bottom = crown_top + row_height(crown_groups);
+        const trunk_y = crown_groups.length ? crown_bottom + section_margin : crown_top;
         const trunk_bottom = trunk_y + trunk_height;
-        const root_top = trunk_bottom + (root_chunks.length ? section_margin : 0);
-        const root_bottom = root_top + total_root_h;
+        const root_top = trunk_bottom + (root_groups.length ? section_margin : 0);
+        const root_bottom = root_top + row_height(root_groups);
         const total_height = root_bottom + 30;
 
         const trunk_cx = canvas_cx;
 
-        let y = crown_bottom;
-        crown_chunk_infos.forEach((info) => {
-            info.top = y - info.height;
-            info.bottom = y;
-            info.cx = canvas_cx;
-            let x = canvas_cx - info.width / 2;
-            info.chunk.forEach((g) => {
+        // Skupiny jedneho levelu su v jednom riadku, vycentrovane okolo osi
+        const place_row = (groups, y_of) => {
+            let x = canvas_cx - row_width(groups) / 2;
+            groups.forEach((g) => {
                 g.x = x;
-                g.y = info.bottom - g.h;
+                g.y = y_of(g);
                 g.cx = x + g.w / 2;
                 g.rows.forEach((row) => {
                     row.x = g.x + row.rel_x;
@@ -727,28 +675,9 @@ class RastovyStrom {
                 });
                 x += g.w + group_gap;
             });
-            y = info.top - group_row_gap;
-        });
-
-        y = root_top;
-        root_chunk_infos.forEach((info) => {
-            info.top = y;
-            info.bottom = y + info.height;
-            info.cx = canvas_cx;
-            let x = canvas_cx - info.width / 2;
-            info.chunk.forEach((g) => {
-                g.x = x;
-                g.y = info.top;
-                g.cx = x + g.w / 2;
-                g.rows.forEach((row) => {
-                    row.x = g.x + row.rel_x;
-                    row.y = g.y + row.rel_y;
-                    row.cx = row.x + row.w / 2;
-                });
-                x += g.w + group_gap;
-            });
-            y = info.bottom + group_row_gap;
-        });
+        };
+        place_row(crown_groups, (g) => crown_bottom - g.h);
+        place_row(root_groups, () => root_top);
 
         const trunk_node = {
             label: this.trunk.label,
@@ -784,65 +713,34 @@ class RastovyStrom {
 
         const spine_layer = graph.append('g').attr('class', 'strom-spine-layer');
 
-        const draw_band_links = (chunk_infos, kind) => {
-            if (!chunk_infos.length) return;
+        // Spojnice: zbernica nad/pod skupinami, pripojenie skupin a napojenie na kmen
+        const draw_band = (groups, kind) => {
+            if (!groups.length) return;
             const is_crown = kind === 'crown';
-            const link_color = (i) => this.link_color(i);
+            const color = this.link_color(0);
+            const bus_y = is_crown ? crown_bottom + bus_offset : root_top - bus_offset;
 
-            chunk_infos.forEach((info, i) => {
-                const left_cx = Math.min(...info.chunk.map((g) => g.cx));
-                const right_cx = Math.max(...info.chunk.map((g) => g.cx));
-                const bus_y = is_crown ? info.bottom + bus_offset : info.top - bus_offset;
-
-                spine_layer.append('line')
-                    .attr('class', `${kind}-bus`)
-                    .attr('x1', left_cx).attr('y1', bus_y)
-                    .attr('x2', right_cx).attr('y2', bus_y)
-                    .attr('stroke', link_color(i))
-                    .attr('stroke-opacity', REVENUE_GRAPH_UI.link.opacity)
-                    .attr('stroke-width', REVENUE_GRAPH_UI.link.width);
-
-                info.chunk.forEach((g) => {
-                    const g_edge = is_crown ? g.y + g.h : g.y;
-                    spine_layer.append('line')
-                        .attr('class', `${kind}-connector`)
-                        .attr('x1', g.cx).attr('y1', g_edge)
-                        .attr('x2', g.cx).attr('y2', bus_y)
-                        .attr('stroke', link_color(i))
-                        .attr('stroke-opacity', REVENUE_GRAPH_UI.link.opacity)
-                        .attr('stroke-width', REVENUE_GRAPH_UI.link.width);
-                });
-            });
-
-            for (let i = 1; i < chunk_infos.length; i++) {
-                const prev = chunk_infos[i - 1];
-                const cur = chunk_infos[i];
-                const y_prev = is_crown ? prev.bottom + bus_offset : prev.top - bus_offset;
-                const y_cur = is_crown ? cur.bottom + bus_offset : cur.top - bus_offset;
-                spine_layer.append('line')
-                    .attr('class', `${kind}-spine`)
-                    .attr('x1', canvas_cx).attr('y1', y_prev)
-                    .attr('x2', canvas_cx).attr('y2', y_cur)
-                    .attr('stroke', link_color(i))
-                    .attr('stroke-opacity', REVENUE_GRAPH_UI.link.opacity)
-                    .attr('stroke-width', REVENUE_GRAPH_UI.link.width);
-            }
-
-            const first = chunk_infos[0];
-            const first_bus_y = is_crown ? first.bottom + bus_offset : first.top - bus_offset;
-
-            spine_layer.append('line')
-                .attr('class', `${kind}-spine`)
-                .attr('x1', trunk_cx)
-                .attr('y1', is_crown ? trunk_y : trunk_bottom)
-                .attr('x2', canvas_cx).attr('y2', first_bus_y)
-                .attr('stroke', link_color(0))
+            const line = (class_name, x1, y1, x2, y2) => spine_layer.append('line')
+                .attr('class', class_name)
+                .attr('x1', x1).attr('y1', y1)
+                .attr('x2', x2).attr('y2', y2)
+                .attr('stroke', color)
                 .attr('stroke-opacity', REVENUE_GRAPH_UI.link.opacity)
                 .attr('stroke-width', REVENUE_GRAPH_UI.link.width);
+
+            const xs = groups.map((g) => g.cx);
+            line(`${kind}-bus`, Math.min(...xs), bus_y, Math.max(...xs), bus_y);
+
+            groups.forEach((g) => {
+                const g_edge = is_crown ? g.y + g.h : g.y;
+                line(`${kind}-connector`, g.cx, g_edge, g.cx, bus_y);
+            });
+
+            line(`${kind}-spine`, trunk_cx, is_crown ? trunk_y : trunk_bottom, canvas_cx, bus_y);
         };
 
-        draw_band_links(crown_chunk_infos, 'crown');
-        draw_band_links(root_chunk_infos, 'root');
+        draw_band(crown_groups, 'crown');
+        draw_band(root_groups, 'root');
 
         graph.selectAll('rect.strom-group')
             .data(all_groups)
@@ -920,7 +818,3 @@ class RastovyStrom {
                 .scale(initial_scale));
     }
 }
-
-
-
-
