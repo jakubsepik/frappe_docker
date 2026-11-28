@@ -1,8 +1,9 @@
 znizis sirku laveho panela
 dat vyber obdobia
 nech je jedne level v jendom riadku
------------------------------------
 pridat moznots menit congig anstavenia
+-----------------------------------
+
 simulovacny mod: vygenervoat velke mnozsnto nahodne
 dat na vyber dve zobarzenia, podla cloveka a podla zakazky
 ludia (a zakaky?) maju mznost dvoch otvornei: vidiet praimo odmeny a vidiet dalej pokracovanie ludi

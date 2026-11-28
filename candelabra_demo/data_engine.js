@@ -34,6 +34,27 @@
         default_max_depth: 10,
     };
 
+    const DEFAULT_CONFIG = JSON.parse(JSON.stringify(CONFIG));
+
+    function get_config() {
+        return JSON.parse(JSON.stringify(CONFIG));
+    }
+
+    // Prepise iba kluce, ktore uz v CONFIG su. Cisla alebo polia cisel.
+    function set_config(values) {
+        Object.keys(CONFIG).forEach((key) => {
+            if (!(key in values)) return;
+            CONFIG[key] = Array.isArray(CONFIG[key])
+                ? values[key].map(Number)
+                : Number(values[key]);
+        });
+        window.dispatchEvent(new Event('revenue-data-changed'));
+    }
+
+    function reset_config() {
+        set_config(DEFAULT_CONFIG);
+    }
+
     const make_node = (type, label, amount, name = null, link = null, nodes = [], desc = "") => ({
         type,
         name,
@@ -97,8 +118,13 @@
     function build_redistribution() {
         const data = [];
         DB.projects.filter(in_period).forEach((project) => {
-            DB.timesheets.filter((row) => row.project === project.name).forEach((row) => {
-                const F = row.hours * CONFIG.f_hourly_rate;
+            // Jeden cyklus na zamestnanca a projekt: vsetky jeho hodiny spolu
+            const employees = [...new Set(DB.timesheets.filter((row) => row.project === project.name).map((row) => row.employee))];
+            employees.forEach((employee) => {
+                const row = { employee };
+                const F = DB.timesheets
+                    .filter((t) => t.project === project.name && t.employee === employee)
+                    .reduce((s, t) => s + Number(t.hours), 0) * CONFIG.f_hourly_rate;
 
                 const push = (type, amount, to = row.employee, extra = {}) => {
                     data.push({ project: project.name, from: row.employee, type, amount, to, ...extra });
@@ -172,11 +198,11 @@
                     );
                 }
 
-                // Zvyšok do firmy
-                const rozdate = data
-                    .filter((x) => x.project === project.name && x.from === row.employee)
-                    .reduce((s, curr) => s + curr.amount, 0);
-                push('ZV', F - rozdate, 'CL-ZV');
+                // Zvyšok do firmy: F mínus všetko rozdelené tomuto zamestnancovi na projekte
+                const distributed = data
+                    .filter((x) => x.project === project.name && x.from === employee)
+                    .reduce((s, x) => s + x.amount, 0);
+                push('ZV', F - distributed, 'CL-ZV');
             });
         });
         console.log('Všetky záznamy o prerozdelení:', data);
@@ -527,6 +553,9 @@
         set_period,
         get_period,
         get_period_years,
+        get_config,
+        set_config,
+        reset_config,
         set_status: RevenueLoader.set_status,
     };
 })();

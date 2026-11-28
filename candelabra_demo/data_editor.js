@@ -336,9 +336,9 @@ class RevenueDataEditor {
             <div class="revenue-editor-header">
                 <h4 class="revenue-editor-title">Správa dát & Prerozdelenie</h4>
                 <div class="revenue-header-actions">
-                    ${this.active_tab !== 'redistribution' ? '<button class="revenue-btn btn-clear-tab" id="btn-clear-tab">Vymazať záložku</button>' : ''}
-                    ${this.active_tab !== 'redistribution' ? '<button class="revenue-btn btn-clear-all" id="btn-clear-all">Vymazať VŠETKO</button>' : ''}
-                    <button class="revenue-btn btn-export" id="btn-export-current">Stiahnuť CSV</button>
+                    ${['user', 'projects', 'timesheets'].includes(this.active_tab) ? '<button class="revenue-btn btn-clear-tab" id="btn-clear-tab">Vymazať záložku</button>' : ''}
+                    ${['user', 'projects', 'timesheets'].includes(this.active_tab) ? '<button class="revenue-btn btn-clear-all" id="btn-clear-all">Vymazať VŠETKO</button>' : ''}
+                    ${this.active_tab === 'config' ? '' : '<button class="revenue-btn btn-export" id="btn-export-current">Stiahnuť CSV</button>'}
                 </div>
             </div>
         `).appendTo($container);
@@ -375,7 +375,8 @@ class RevenueDataEditor {
             { id: 'user', label: `Používatelia (${RevenueLoader.db.user.length})` },
             { id: 'projects', label: `Projekty (${RevenueLoader.db.projects.length})` },
             { id: 'timesheets', label: `Timesheety (${RevenueLoader.db.timesheets.length})` },
-            { id: 'redistribution', label: `Prerozdelenie odmien` }
+            { id: 'redistribution', label: `Prerozdelenie odmien` },
+            { id: 'config', label: 'Konfigurácia' }
         ];
 
         tabs.forEach(tab => {
@@ -393,6 +394,7 @@ class RevenueDataEditor {
         if (this.active_tab === 'projects') this.render_projects($container);
         if (this.active_tab === 'timesheets') this.render_timesheets($container);
         if (this.active_tab === 'redistribution') this.render_redistribution($container);
+        if (this.active_tab === 'config') this.render_config($container);
     }
 
     // --- 1. POUŽÍVATELIA ---
@@ -496,7 +498,7 @@ class RevenueDataEditor {
         const $table = $(`
             <table class="revenue-editor-table">
                 <thead>
-                    <tr><th>ID</th><th>Projekt</th><th>Zákazník</th><th>Koordinátor</th><th>Poradca</th><th>Nálezca</th><th>Akcia</th></tr>
+                    <tr><th>ID</th><th>Projekt</th><th>Zákazník</th><th>Mesiac</th><th>Koordinátor</th><th>Poradca</th><th>Nálezca</th><th>Akcia</th></tr>
                 </thead>
                 <tbody></tbody>
             </table>
@@ -505,7 +507,7 @@ class RevenueDataEditor {
         const $tbody = $table.find('tbody');
 
         if (!projects.length) {
-            $tbody.append('<tr><td colspan="7" style="text-align:center; color: var(--text-muted);">Žiadne projekty.</td></tr>');
+            $tbody.append('<tr><td colspan="8" style="text-align:center; color: var(--text-muted);">Žiadne projekty.</td></tr>');
             return;
         }
 
@@ -517,6 +519,7 @@ class RevenueDataEditor {
                     <td><code>${p.name}</code></td>
                     <td><input type="text" class="revenue-inline-input edit-pname" value="${p.project_name || ''}"></td>
                     <td><input type="text" class="revenue-inline-input edit-cust" value="${p.customer || ''}"></td>
+                    <td><input type="month" class="revenue-inline-input edit-pdate" value="${p.date || ''}"></td>
                     <td>
                         <select class="revenue-inline-select edit-coord">
                             <option value="">-- Žiadny --</option>
@@ -548,6 +551,11 @@ class RevenueDataEditor {
 
             $tr.find('.edit-pname').on('change input', (e) => {
                 p.project_name = $(e.target).val();
+                this.notify_data_changed();
+            });
+
+            $tr.find('.edit-pdate').on('change input', (e) => {
+                p.date = $(e.target).val();
                 this.notify_data_changed();
             });
 
@@ -673,6 +681,78 @@ class RevenueDataEditor {
                 this.notify_data_changed();
                 this.render();
             });
+        });
+    }
+
+    // --- 5. KONFIGURÁCIA (parametre odmenového modelu) ---
+    render_config($container) {
+        const config = RevenueData.get_config();
+        const labels = {
+            f_hourly_rate: 'Hodinová sadzba (€/h)',
+            r_percent_f_max: 'R: max. % (rozvoj)',
+            cl_percent_f: 'CL: % (kmeň firmy)',
+            qo_percent_f: 'QO: % (osobná kvalita)',
+            qs_percent_f: 'QS: % (spoločné rezervy)',
+            n_percent_f: 'N: % (nálezca)',
+            nb_percent_f_max: 'NB: max. % (tím predajcov)',
+            op_percent_f: 'OP: % (osobný poradca)',
+            opb_percent_f_max: 'OPB: max. % (tím poradcov)',
+            z_percent_f: 'Z: % (základná mzda)',
+            k_levels_percent_f: 'K: % podľa úrovne',
+            kb_percent_f_max: 'KB: max. % (nad rámec)',
+            l_levels_percent_f: 'L: % podľa úrovne lídra',
+            lb_percent_f_max: 'LB: max. % (nad rámec)',
+            pb_percent_f: 'PB: % (v kóde zatiaľ nepoužité)',
+            default_max_depth: 'Max. hĺbka stromu (v kóde zatiaľ nepoužité)',
+        };
+
+        const $tableWrapper = $('<div class="revenue-table-wrapper"></div>').appendTo($container);
+        const $table = $(`
+            <table class="revenue-editor-table">
+                <thead>
+                    <tr><th>Parameter</th><th>Hodnota</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        `).appendTo($tableWrapper);
+        const $tbody = $table.find('tbody');
+        const inputs = {};
+
+        Object.entries(config).forEach(([key, value]) => {
+            const is_array = Array.isArray(value);
+            const $input = $('<input type="text" class="revenue-input">')
+                .val(is_array ? value.join(', ') : String(value));
+            inputs[key] = { $input, is_array };
+
+            $('<tr></tr>')
+                .append($('<td></td>')
+                    .append($('<div></div>').text(labels[key] || key))
+                    .append($('<code></code>').text(key)))
+                .append($('<td></td>').append($input))
+                .appendTo($tbody);
+        });
+
+        const $bar = $('<div class="revenue-header-actions" style="margin-top: 10px;"></div>').appendTo($container);
+
+        $('<button class="revenue-btn btn-export">Uložiť</button>').appendTo($bar).on('click', () => {
+            const values = {};
+            for (const [key, { $input, is_array }] of Object.entries(inputs)) {
+                const nums = $input.val().split(',').map((s) => s.trim()).filter((s) => s !== '').map(Number);
+                if (nums.some((n) => !Number.isFinite(n))) {
+                    return alert(`Neplatná hodnota pre ${key}. Používaj čísla (hodnoty v poli oddelené čiarkou).`);
+                }
+                if (!is_array && nums.length !== 1) {
+                    return alert(`Pre ${key} zadaj jedno číslo.`);
+                }
+                values[key] = is_array ? nums : nums[0];
+            }
+            RevenueData.set_config(values);
+        });
+
+        $('<button class="revenue-btn">Obnoviť predvolené</button>').appendTo($bar).on('click', () => {
+            if (confirm('Naozaj obnoviť predvolené hodnoty konfigurácie?')) {
+                RevenueData.reset_config();
+            }
         });
     }
 
