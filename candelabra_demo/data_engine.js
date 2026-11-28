@@ -226,6 +226,8 @@
 
         // Všetko, čo dostal vybraný používateľ
         const mine = data.filter((r) => r.to === user.name);
+        // Tvoj tim a Zakazky: vsetko okrem R (R je len v koreni)
+        const teamRecs = mine.filter((r) => r.type !== 'R');
 
         // Pomocné mapy
         const projectTotalF = {};
@@ -238,10 +240,15 @@
             projectCustomer[p.name] = p.customer || 'Neznámy zákazník';
         });
 
-        const userProjectsWithHours = new Set();
-        DB.timesheets.forEach((row) => {
-            if (row.employee === user.name) userProjectsWithHours.add(row.project);
-        });
+        // Vybrany pouzivatel + vsetci jeho podriadeni (cez leader)
+        const teamNames = new Set([user.name]);
+        const addDown = (leader) => DB.user
+            .filter((u) => u.leader === leader && !teamNames.has(u.name))
+            .forEach((u) => {
+                teamNames.add(u.name);
+                addDown(u.name);
+            });
+        addDown(user.name);
 
         // ------------------------------------------------------------------
         // Pomocné funkcie pre uzly
@@ -283,6 +290,7 @@
         // ------------------------------------------------------------------
         // 2) Kmeň
         // ------------------------------------------------------------------
+        // Kmen = realna celkova suma: zakazky (bez R) + koren R. Obe vetvy koruny su len dva pohlady na rovnake peniaze.
         const trunk = make_node('trunk', user.user_name || user.name, total(mine));
 
         // ------------------------------------------------------------------
@@ -292,31 +300,21 @@
 
         // --- Vetva 1: Osobný poradca (OP) – všetci zákazníci, kde bol poradcom ---
         {
-            const projects = DB.projects.filter((p) => in_period(p) && p.advisor === user.name);
-            const customers = buildCustomerNodes(projects, ['OP']);
+            const projects = DB.projects.filter((p) => in_period(p) && mine.some((r) => r.project === p.name && ['OP', 'OPB'].includes(r.type)));
+            const customers = buildCustomerNodes(projects, ['OP', 'OPB']);
             crown.push(make_node('firm', 'Osobný poradca', sumOf(customers), 'advisor', null, customers));
         }
 
         // --- Vetva 2: Predajca (N) – všetci zákazníci, kde bol nálezcom ---
         {
-            const projects = DB.projects.filter((p) => in_period(p) && p.finder === user.name);
-            const customers = buildCustomerNodes(projects, ['N']);
+            const projects = DB.projects.filter((p) => in_period(p) && mine.some((r) => r.project === p.name && ['N', 'NB'].includes(r.type)));
+            const customers = buildCustomerNodes(projects, ['N', 'NB']);
             crown.push(make_node('firm', 'Predajca', sumOf(customers), 'seller', null, customers));
         }
 
-        // --- Vetva 3: Tvoj tím (strom podľa leader) ---
+        // --- Vetva 3: Tvoj tím ---
+        // Level 1: (Ty) a priami podriadeni. Pod nimi typy zisku od nich a ich podriadeni (rekurzia).
         {
-            const TEAM_TYPES = ['NB', 'OPB', 'L', 'LB'];
-            const teamRecords = mine.filter((r) => TEAM_TYPES.includes(r.type));
-
-            // osoba (from) -> Map(typ -> suma, ktorú vybraný používateľ dostal od nej)
-            const earnedFrom = new Map();
-            teamRecords.forEach((r) => {
-                if (!earnedFrom.has(r.from)) earnedFrom.set(r.from, new Map());
-                const tm = earnedFrom.get(r.from);
-                tm.set(r.type, (tm.get(r.type) || 0) + amount_of(r));
-            });
-
             // leader -> priami členovia tímu
             const membersOf = {};
             DB.user.forEach((u) => {
@@ -328,64 +326,54 @@
 
             const visited = new Set([user.name]);
 
-            // Rekurzia zdola nahor: najprv deti, potom ich súčet ide rodičovi.
-            // Vracia { nodes, sum } pre priamych členov daného človeka.
-            const buildChildren = (person) => {
-                const nodes = [];
-                let sum = 0;
+            // Clen timu: typy zisku, ktore od neho vybrany pouzivatel dostal, + jeho podriadeni
+            const memberNode = (person) => {
+                visited.add(person);
+                const recs = teamRecs.filter((r) => r.from === person);
+                const subNodes = (membersOf[person] || [])
+                    .filter((child) => !visited.has(child))
+                    .map(memberNode)
+                    .filter(Boolean);
+                if (!recs.length && !subNodes.length) return null;
 
-                (membersOf[person] || []).forEach((child) => {
-                    if (visited.has(child)) return;
-                    visited.add(child);
-
-                    const below = buildChildren(child);
-
-                    const typeNodes = [];
-                    let direct = 0;
-                    (earnedFrom.get(child) || new Map()).forEach((amt, type) => {
-                        typeNodes.push(typeNode(type, amt));
-                        direct += amt;
-                    });
-
-                    const nodeTotal = direct + below.sum;
-                    if (nodeTotal === 0) return;
-
-                    nodes.push(make_node(
-                        'user', user_label(child), nodeTotal, child,
-                        { doctype: 'User', name: child },
-                        [...typeNodes, ...below.nodes]
-                    ));
-                    sum += nodeTotal;
-                });
-
-                return { nodes, sum };
+                const typeNodes = [...new Set(recs.map((r) => r.type))]
+                    .map((t) => typeNode(t, total(recs.filter((r) => r.type === t))));
+                return make_node('user', user_label(person), total(recs), person,
+                    { doctype: 'User', name: person }, [...typeNodes, ...subNodes]);
             };
 
-            const team = buildChildren(user.name);
+            // (Ty): vlastna praca po typoch zisku
+            const ownRecs = teamRecs.filter((r) => r.from === user.name);
+            const ownTypes = [...new Set(ownRecs.map((r) => r.type))]
+                .map((t) => typeNode(t, total(ownRecs.filter((r) => r.type === t))));
+            const self_node = make_node('user', `(Ty) ${user.user_name || user.name}`, sumOf(ownTypes), user.name,
+                { doctype: 'User', name: user.name }, ownTypes, 'Celkovo zarobené');
 
-            // Kontrola: peniaze od ľudí mimo stromu sa nezobrazia, preto ich upozorníme
-            const shownTotal = team.sum;
-            const missing = total(teamRecords) - shownTotal;
-            if (Math.abs(missing) > 0.005) {
-                console.warn('Tím: suma mimo stromu (zobrazená nebude):', missing.toFixed(2), '€');
+            const direct = (membersOf[user.name] || []).map(memberNode).filter(Boolean);
+            const teamTotal = total(teamRecs);
+            // Platcovia mimo leader stromu (napr. nalezca alebo poradca zakazky), aby sucet sedel so Zakazkami
+            const outsideRecs = teamRecs.filter((r) => !teamNames.has(r.from));
+            const outsideTypes = [...new Set(outsideRecs.map((r) => r.type))]
+                .map((t) => typeNode(t, total(outsideRecs.filter((r) => r.type === t))));
+
+            const teamNodes = [self_node, ...direct];
+            if (outsideTypes.length) {
+                teamNodes.push(make_node('firm', 'Mimo tímu', sumOf(outsideTypes), 'outside', null, outsideTypes));
             }
-
-            crown.push(make_node('firm', 'Tvoj tím', shownTotal, 'team', null, team.nodes));
+            crown.push(make_node('firm', 'Tvoj tím', teamTotal, 'team', null, teamNodes));
         }
 
-        // --- Vetva 4: Zákazky (Z, K, KB, QO) – len projekty s odpracovanými hodinami ---
+        // --- Vetva 4: Zákazky – kazdy projekt, z ktoreho zarobil priamo alebo nepriamo; pod nim sucty podla typu ---
         {
-            const workTypes = ['Z', 'K', 'KB', 'QO'];
             const projNodes = [];
 
             DB.projects
-                .filter((p) => in_period(p) && userProjectsWithHours.has(p.name))
+                .filter((p) => in_period(p))
                 .forEach((p) => {
-                    const recs = mine.filter((r) => r.project === p.name && workTypes.includes(r.type));
+                    const recs = teamRecs.filter((r) => r.project === p.name);
                     if (!recs.length) return;
 
-                    const typeNodes = workTypes
-                        .filter((t) => recs.some((r) => r.type === t))
+                    const typeNodes = [...new Set(recs.map((r) => r.type))]
                         .map((t) => typeNode(t, total(recs.filter((r) => r.type === t))));
 
                     projNodes.push(project_node(p.name, sumOf(typeNodes), typeNodes));
