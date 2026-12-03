@@ -1,6 +1,25 @@
 const REVENUE_GRAPH_UI = {
-    node_html_template: ({ label, amount, desc, type, marker, is_head }) => `
-    <div class="strom-node-card strom-type-${type}${is_head ? ' strom-head' : ''}" title="${desc || ''}">
+    type_icons: {
+        trunk: '<path d="M12 22V10m0 7-6-4m6 1 6-4M12 12 7 7m5 4 5-5"/><path d="M4 10 7 5l5 4 5-5 3 6"/>',
+        employee: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21c.5-4 2.8-6 7-6s6.5 2 7 6"/>',
+        user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21c.5-4 2.8-6 7-6s6.5 2 7 6"/>',
+        split: '<circle cx="12" cy="12" r="8"/><path d="M8 12h8m-4-4v8"/>',
+        unpaid: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+        firm: '<path d="M4 21V5l8-3 8 3v16M2 21h20"/><path d="M8 8h1m6 0h1M8 12h1m6 0h1M10 21v-4h4v4"/>',
+        company: '<path d="M4 21V5l8-3 8 3v16M2 21h20"/><path d="M8 8h1m6 0h1M8 12h1m6 0h1M10 21v-4h4v4"/>',
+        material: '<path d="m3 7 9-5 9 5v10l-9 5-9-5z"/><path d="m3 7 9 5 9-5m-9 5v10"/>',
+        admin: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6m-6 4h6m-6 4h4"/>',
+        it: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-5-5 3-3-3-3m5 6h4"/>',
+        invoicing: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6m-6 4h6m-6 4h4"/>',
+        referral: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c.4-4 2.3-6 6-6s5.6 2 6 6m1-5c3 0 4.5 1.5 5 4"/>',
+        project: '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9h18"/>',
+        invoice: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6m-6 4h6m-6 4h4"/>',
+        customer: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c.4-4 2.3-6 6-6s5.6 2 6 6m1-5c3 0 4.5 1.5 5 4"/>',
+    },
+
+    node_html_template: ({ label, amount, desc, type, icon, marker, branches, is_head }) => `
+    <div class="strom-node-card strom-type-${type}${is_head ? ' strom-head' : ''}${branches ? ' strom-node-split' : ''}" title="${desc || ''}">
+        <svg class="strom-node-watermark" viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>
         <div class="strom-node-body">
             <div class="strom-node-top">
                 <span class="strom-node-title">${label}</span>
@@ -11,7 +30,21 @@ const REVENUE_GRAPH_UI = {
             </div>
             ${desc ? `<div class="strom-node-desc">${desc}</div>` : ''}
         </div>
-        <span class="strom-toggle">${marker}</span>
+        ${branches ? `
+            <div class="strom-node-action strom-node-action-income" aria-hidden="true">
+                <span class="strom-node-action-face">
+                    <span class="strom-node-action-symbol">€</span>
+                    <b>${branches.income ? '−' : '+'}</b>
+                </span>
+            </div>
+            <div class="strom-node-action strom-node-action-people" aria-hidden="true">
+                <span class="strom-node-action-face">
+                    <svg viewBox="0 0 24 24">${branches.people_icon}</svg>
+                    <b>${branches.people ? '−' : '+'}</b>
+                </span>
+            </div>
+        ` : ''}
+        ${branches ? '' : `<span class="strom-toggle">${marker}</span>`}
     </div>
     `,
 
@@ -73,13 +106,12 @@ const REVENUE_GRAPH_UI = {
 
         .strom-node-card {
             position: relative;
+            isolation: isolate;
             box-sizing: border-box;
             width: 100%;
             height: 100%;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 8px 5px 10px;
+            display: block;
+            padding: 0;
             border: 1px solid var(--border-color);
             border-left: 3px solid var(--strom-type-color, var(--border-color));
             border-radius: 5px;
@@ -91,24 +123,63 @@ const REVENUE_GRAPH_UI = {
             pointer-events: auto;
         }
 
+        .strom-node-watermark {
+            position: absolute;
+            z-index: -1;
+            top: 50%;
+            left: 50%;
+            width: 48px;
+            height: 48px;
+            transform: translate(-50%, -50%);
+            fill: none;
+            stroke: var(--text-muted);
+            stroke-width: 1.25;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            opacity: 0.13;
+            pointer-events: none;
+        }
+
         .strom-node-body {
-            flex: 1 1 auto;
+            position: absolute;
+            top: 5px;
+            bottom: 5px;
+            left: calc(50% - 1px);
+            width: calc(100% - 52px);
+            transform: translateX(-50%);
             min-width: 0;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            gap: 1px;
+            align-items: center;
+            gap: 2px;
+            z-index: 1;
+            text-align: center;
+        }
+
+        .strom-node-split {
+            padding: 0;
+        }
+
+        .strom-node-split .strom-node-body {
+            top: 0;
+            bottom: 0;
+            left: calc(50% - 1px);
+            width: 68%;
         }
 
         .strom-node-top {
             display: flex;
-            align-items: baseline;
-            gap: 6px;
+            flex-direction: column;
+            align-items: center;
+            gap: 1px;
+            width: 100%;
             min-width: 0;
         }
 
         .strom-node-title {
-            flex: 1 1 auto;
+            flex: none;
+            width: 100%;
             min-width: 0;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -116,6 +187,7 @@ const REVENUE_GRAPH_UI = {
             font-size: 12px;
             font-weight: 500;
             color: var(--text-color);
+            text-align: center;
         }
 
         .strom-node-amount { flex: none; white-space: nowrap; }
@@ -138,12 +210,17 @@ const REVENUE_GRAPH_UI = {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            text-align: center;
         }
 
         .strom-toggle {
-            flex: none;
+            position: absolute;
+            top: 50%;
+            right: 7px;
+            z-index: 1;
             width: 18px;
             height: 18px;
+            transform: translateY(-50%);
             line-height: 17px;
             text-align: center;
             border-radius: 50%;
@@ -154,11 +231,87 @@ const REVENUE_GRAPH_UI = {
         }
         .strom-toggle:empty { background: none; }
 
+        .strom-node-action {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            z-index: 2;
+            width: 33.333333%;
+            cursor: pointer;
+        }
+
+        .strom-node-action-face {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            display: flex;
+            width: 48%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 2px;
+            background: color-mix(in srgb, var(--text-muted) 6%, var(--fg-color, var(--card-bg)));
+            color: var(--text-muted);
+            transition: width 0.18s ease, background-color 0.15s ease;
+        }
+
+        .strom-node-action:hover .strom-node-action-face {
+            width: 100%;
+            background: color-mix(in srgb, var(--text-muted) 13%, var(--fg-color, var(--card-bg)));
+        }
+
+        .strom-node-action-income {
+            left: 0;
+        }
+
+        .strom-node-action-income .strom-node-action-face {
+            left: 0;
+            border-right: 1px solid var(--border-color);
+            border-radius: 4px 0 0 4px;
+        }
+
+        .strom-node-action-people {
+            right: 0;
+        }
+
+        .strom-node-action-people .strom-node-action-face {
+            right: 0;
+            border-left: 1px solid var(--border-color);
+            border-radius: 0 4px 4px 0;
+        }
+
+        .strom-node-action-face svg {
+            width: 14px;
+            height: 14px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        .strom-node-action-symbol {
+            font-size: 13px;
+            line-height: 14px;
+        }
+
+        .strom-node-action-face b {
+            color: var(--strom-type-color, var(--text-muted));
+            font-size: 12px;
+            line-height: 1;
+        }
+
+        .strom-node-clickable .strom-node-card.strom-node-split {
+            cursor: default;
+        }
+
         .strom-head {
             border-width: 1px 1px 1px 5px;
             border-color: var(--strom-type-color, var(--border-color));
         }
         .strom-head .strom-node-title { font-weight: 600; }
+        .strom-head .strom-node-body { left: calc(50% - 2px); }
 
         .strom-node-clickable { cursor: pointer; }
 
@@ -180,6 +333,7 @@ const REVENUE_GRAPH_UI = {
                 0 0 0 3px color-mix(in srgb, var(--strom-type-color) 12%, transparent),
                 0 6px 20px color-mix(in srgb, var(--strom-type-color) 25%, transparent);
         }
+        .strom-trunk-node .strom-node-body { left: calc(50% - 2px); }
         .strom-trunk-node .strom-node-title { font-size: 13px; font-weight: 600; }
         .strom-trunk-node .strom-amount-value {
             font-size: 20px;
@@ -490,16 +644,16 @@ class RastovyStrom {
         return value || 0;
     }
 
-    node_key(node, parent, side, index) {
+    node_key(node, parent_key, side, index) {
         const part = `${index}|${node.type}|${node.name}`;
-        return parent ? `${parent.key}>${part}` : `${side}>${part}`;
+        return parent_key ? `${parent_key}>${part}` : `${side}>${part}`;
     }
 
     // Rozbalena skupina: vsetky deti jedneho uzla su v jednom riadku (level = riadok)
     build_group(item, side, index, L) {
         const rows = [];
 
-        const walk = (node, parent, depth, sibling_index) => {
+        const walk = (node, parent, depth, sibling_index, parent_key = parent?.key) => {
             const wrapped = {
                 ...node,
                 amount: this.norm_amount(node.amount),
@@ -511,16 +665,48 @@ class RastovyStrom {
                 w: L.node_w,
                 h: L.row_h,
             };
-            wrapped.key = this.node_key(node, parent, side, sibling_index);
+            wrapped.key = this.node_key(node, parent_key, side, sibling_index);
             wrapped.has_children = (node.nodes || []).length > 0;
-            wrapped.is_expanded = this.expanded.has(wrapped.key);
+            const income_children = (node.nodes || [])
+                .map((child, child_index) => ({ child, child_index }))
+                .filter(({ child }) => child.type === 'split');
+            const people_children = (node.nodes || [])
+                .map((child, child_index) => ({ child, child_index }))
+                .filter(({ child }) => child.type === 'user');
+            wrapped.has_split_controls = node.type === 'user'
+                && income_children.length > 0
+                && people_children.length > 0;
+            wrapped.income_key = `${wrapped.key}>~income`;
+            wrapped.people_key = `${wrapped.key}>~people`;
+            wrapped.income_expanded = this.expanded.has(wrapped.income_key);
+            wrapped.people_expanded = this.expanded.has(wrapped.people_key);
+            wrapped.is_expanded = wrapped.has_split_controls
+                ? wrapped.income_expanded || wrapped.people_expanded
+                : this.expanded.has(wrapped.key);
             rows.push(wrapped);
 
-            if (wrapped.is_expanded) {
-                (node.nodes || []).forEach((child, i) => {
-                    wrapped.kids.push(walk(child, wrapped, depth + 1, i));
-                });
-            }
+            const visible_children = wrapped.has_split_controls
+                ? [
+                    ...(wrapped.income_expanded
+                        ? income_children.map((entry) => ({ ...entry, branch_key: wrapped.income_key }))
+                        : []),
+                    ...(wrapped.people_expanded
+                        ? people_children.map((entry) => ({ ...entry, branch_key: wrapped.people_key }))
+                        : []),
+                ]
+                : wrapped.is_expanded
+                    ? (node.nodes || []).map((child, child_index) => ({ child, child_index }))
+                    : [];
+
+            visible_children.forEach(({ child, child_index, branch_key }) => {
+                wrapped.kids.push(walk(
+                    child,
+                    wrapped,
+                    depth + 1,
+                    child_index,
+                    branch_key || wrapped.key
+                ));
+            });
             return wrapped;
         };
 
@@ -583,11 +769,26 @@ class RastovyStrom {
     }
 
     node_html(node, format_amount) {
+        const type = node.type || '';
+        const icon = Object.prototype.hasOwnProperty.call(REVENUE_GRAPH_UI.type_icons, type)
+            ? REVENUE_GRAPH_UI.type_icons[type]
+            : '<circle cx="12" cy="12" r="8"/>';
+
         return REVENUE_GRAPH_UI.node_html_template({
             label: this.escape_html(node.label || ''),
             amount: this.escape_html(format_amount(node.amount)),
-            type: this.escape_html(node.type || ''),
-            marker: node.has_children ? (node.is_expanded ? '−' : '+') : '',
+            type: this.escape_html(type),
+            icon,
+            marker: node.has_children && !node.has_split_controls
+                ? (node.is_expanded ? '−' : '+')
+                : '',
+            branches: node.has_split_controls
+                ? {
+                    income: node.income_expanded,
+                    people: node.people_expanded,
+                    people_icon: REVENUE_GRAPH_UI.type_icons.user,
+                }
+                : null,
             desc: this.escape_html(node.desc || ''),
             is_head: node.depth === 0 && node.side !== 'trunk',
         });
@@ -599,16 +800,22 @@ class RastovyStrom {
             : REVENUE_GRAPH_UI.link.even_floor_color;
     }
 
-    toggle_node(node) {
+    toggle_node(node, branch = null) {
         if (!node.has_children) return;
 
-        if (this.expanded.has(node.key)) {
-            const prefix = node.key + '>';
-            Array.from(this.expanded).forEach((key) => {
-                if (key === node.key || key.startsWith(prefix)) this.expanded.delete(key);
+        const key = node.has_split_controls && branch
+            ? node[`${branch}_key`]
+            : node.key;
+
+        if (this.expanded.has(key)) {
+            const prefix = key + '>';
+            Array.from(this.expanded).forEach((expanded_key) => {
+                if (expanded_key === key || expanded_key.startsWith(prefix)) {
+                    this.expanded.delete(expanded_key);
+                }
             });
         } else {
-            this.expanded.add(node.key);
+            this.expanded.add(key);
         }
         this.draw(true);
     }
@@ -619,18 +826,18 @@ class RastovyStrom {
             : null;
 
         const L = {
-            row_h: 58,
+            row_h: 68,
             level_gap: 28,
             sibling_gap: 14,
             pad: 14,
-            node_w: 260,
+            node_w: 150,
         };
 
         const group_gap = 32;
         const section_margin = 60;
         const crown_top_min = 30;
-        const trunk_width = 280;
-        const trunk_height = 64;
+        const trunk_width = 180;
+        const trunk_height = 72;
         const bus_offset = 12;
 
         const format_amount = (number) =>
@@ -770,7 +977,19 @@ class RastovyStrom {
                 .classed('strom-node-clickable', (node) => Boolean(node.has_children))
                 .on('click', (event, node) => {
                     event.stopPropagation();
-                    this.toggle_node(node);
+                    let branch = null;
+                    if (node.has_split_controls) {
+                        const card = event.currentTarget.querySelector('.strom-node-card');
+                        const bounds = card.getBoundingClientRect();
+                        const position = (event.clientX - bounds.left) / bounds.width;
+                        const action = event.target.closest('.strom-node-action');
+                        if (action?.classList.contains('strom-node-action-income')) branch = 'income';
+                        else if (action?.classList.contains('strom-node-action-people')) branch = 'people';
+                        else if (position < 1 / 3) branch = 'income';
+                        else if (position > 2 / 3) branch = 'people';
+                        else return;
+                    }
+                    this.toggle_node(node, branch);
                 });
 
             selection

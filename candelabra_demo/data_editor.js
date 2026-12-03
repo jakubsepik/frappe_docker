@@ -292,6 +292,87 @@ class RevenueDataEditor {
         return nextId;
     }
 
+    generateRandomRecords(table) {
+        const count = 10;
+        const users = RevenueLoader.db.user;
+        const projects = RevenueLoader.db.projects;
+        const timesheets = RevenueLoader.db.timesheets;
+        const randomItem = (items) => items[Math.floor(Math.random() * items.length)];
+        let label;
+
+        if (table === 'user') {
+            const existingUsers = users.filter((user) => user && user.name);
+            const ids = users.map((user) => ({ name: String(user.name || '') }));
+
+            for (let i = 0; i < count; i += 1) {
+                const name = this.generateNextId('USER', ids, 'name');
+                const parent = existingUsers.length ? randomItem(existingUsers).name : '';
+                users.push({
+                    name,
+                    user_name: `Test person ${name.slice('USER-'.length)}`,
+                    referral: parent,
+                    leader: parent,
+                    k_level: Math.floor(Math.random() * 5),
+                });
+                ids.push({ name });
+            }
+            label = 'používateľov';
+        } else if (table === 'projects') {
+            const existingUsers = users.filter((user) => user && user.name);
+            if (!existingUsers.length) {
+                RevenueLoader.set_status('Na generovanie projektov je potrebný aspoň jeden používateľ.', true);
+                return;
+            }
+
+            const ids = projects.map((project) => ({ name: String(project.name || '') }));
+            const currentYear = new Date().getFullYear();
+            for (let i = 0; i < count; i += 1) {
+                const name = this.generateNextId('PRJ', ids, 'name');
+                projects.push({
+                    name,
+                    project_name: `Test project ${name.slice('PRJ-'.length)}`,
+                    customer: `Test customer ${String(Math.floor(Math.random() * 20) + 1).padStart(2, '0')}`,
+                    finder: randomItem(existingUsers).name,
+                    coordinator: randomItem(existingUsers).name,
+                    advisor: randomItem(existingUsers).name,
+                    date: `${currentYear}-${String(Math.floor(Math.random() * 12) + 1).padStart(2, '0')}`,
+                });
+                ids.push({ name });
+            }
+            label = 'projektov';
+        } else if (table === 'timesheets') {
+            const existingUsers = users.filter((user) => user && user.name);
+            const existingProjects = projects.filter((project) => project && project.name);
+            if (!existingUsers.length || !existingProjects.length) {
+                RevenueLoader.set_status('Na generovanie timesheetov sú potrební používatelia aj projekty.', true);
+                return;
+            }
+
+            const ids = timesheets.map((row) => ({
+                timesheet: String(row.timesheet || row.name || ''),
+            }));
+            for (let i = 0; i < count; i += 1) {
+                const id = this.generateNextId('TS', ids, 'timesheet');
+                const project = randomItem(existingProjects);
+                timesheets.push({
+                    name: id,
+                    timesheet: id,
+                    employee: randomItem(existingUsers).name,
+                    project: project.name,
+                    hours: (Math.floor(Math.random() * 80) + 1) / 2,
+                });
+                ids.push({ timesheet: id });
+            }
+            label = 'timesheetov';
+        } else {
+            RevenueLoader.set_status('Generovanie nie je dostupné v tejto záložke.', true);
+            return;
+        }
+
+        this.notify_data_changed();
+        RevenueLoader.set_status(`Pridaných ${count} ${label}.`, false);
+    }
+
     getUserLabel(id) {
         const u = (RevenueLoader.db.user || []).find(x => x.name === id);
         return u ? (u.user_name || u.name) : (id || '-');
@@ -336,6 +417,7 @@ class RevenueDataEditor {
             <div class="revenue-editor-header">
                 <h4 class="revenue-editor-title">Správa dát & Prerozdelenie</h4>
                 <div class="revenue-header-actions">
+                    ${['user', 'projects', 'timesheets'].includes(this.active_tab) ? '<button class="revenue-btn" id="btn-generate-10" title="Pridá 10 náhodných záznamov do tejto záložky">Generovať 10</button>' : ''}
                     ${['user', 'projects', 'timesheets'].includes(this.active_tab) ? '<button class="revenue-btn btn-clear-tab" id="btn-clear-tab">Vymazať záložku</button>' : ''}
                     ${['user', 'projects', 'timesheets'].includes(this.active_tab) ? '<button class="revenue-btn btn-clear-all" id="btn-clear-all">Vymazať VŠETKO</button>' : ''}
                     ${this.active_tab === 'config' ? '' : '<button class="revenue-btn btn-export" id="btn-export-current">Stiahnuť CSV</button>'}
@@ -350,6 +432,10 @@ class RevenueDataEditor {
             } else {
                 this.export_to_csv(this.active_tab, RevenueLoader.db[this.active_tab]);
             }
+        });
+
+        $header.find('#btn-generate-10').on('click', () => {
+            this.generateRandomRecords(this.active_tab);
         });
 
         $header.find('#btn-clear-tab').on('click', () => {
